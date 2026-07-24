@@ -1,4 +1,4 @@
-Gabor training system by Dr.zhou
+Gabor training system by Drzhou
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
@@ -17,6 +17,7 @@ Gabor training system by Dr.zhou
             align-items: center;
             user-select: none;
             overflow-y: auto;
+            font-size: 16px; /* 默认基础字体大小 */
         }
         h1 {
             color: #fff;
@@ -52,6 +53,7 @@ Gabor training system by Dr.zhou
             border-radius: 4px;
             font-weight: bold;
             transition: 0.2s;
+            font-size: 1em;
         }
         .btn.active, .btn:hover {
             background-color: #007bff;
@@ -61,7 +63,7 @@ Gabor training system by Dr.zhou
             display: flex;
             align-items: center;
             gap: 8px;
-            font-size: 13px;
+            font-size: 1em;
         }
         
         /* 动态任务指引栏 */
@@ -73,7 +75,7 @@ Gabor training system by Dr.zhou
             max-width: 700px;
             min-height: 48px;
             margin-bottom: 15px;
-            font-size: 13.5px;
+            font-size: 0.9em;
             line-height: 1.5;
             color: #f8f9fa;
             box-sizing: border-box;
@@ -138,7 +140,7 @@ Gabor training system by Dr.zhou
             justify-content: space-between;
             pointer-events: none;
             font-weight: bold;
-            font-size: 16px;
+            font-size: 1.1em;
             text-shadow: 1px 1px 2px #000;
             z-index: 10;
         }
@@ -151,7 +153,7 @@ Gabor training system by Dr.zhou
         
         #input-tip {
             display: none;
-            font-size: 14px;
+            font-size: 0.9em;
             background: rgba(0,0,0,0.6);
             padding: 5px 15px;
             border-radius: 10px;
@@ -168,7 +170,7 @@ Gabor training system by Dr.zhou
             color: #fff;
             padding: 12px 18px;
             border-radius: 8px;
-            font-size: 15px;
+            font-size: 0.95em;
             display: none;
             text-align: center;
             line-height: 1.5;
@@ -187,7 +189,7 @@ Gabor training system by Dr.zhou
         .start-btn {
             background-color: #28a745;
             padding: 12px 30px;
-            font-size: 18px;
+            font-size: 1.2em;
             border: none;
         }
         .start-btn:hover { background-color: #218838; }
@@ -195,7 +197,7 @@ Gabor training system by Dr.zhou
         .demo-btn {
             background-color: #17a2b8;
             padding: 12px 20px;
-            font-size: 16px;
+            font-size: 1em;
             border: none;
         }
         .demo-btn:hover { background-color: #138496; }
@@ -216,7 +218,7 @@ Gabor training system by Dr.zhou
             max-width: 400px;
         }
         #summary-modal h2 { color: #ffc107; margin-top: 0; }
-        #summary-modal p { font-size: 16px; margin: 10px 0; color: #fff; }
+        #summary-modal p { font-size: 1em; margin: 10px 0; color: #fff; }
     </style>
 </head>
 <body>
@@ -240,11 +242,11 @@ Gabor training system by Dr.zhou
             <span id="lambdaValText">22px</span>
         </div>
 
-        <!-- 间距比例控制 -->
+        <!-- 字体大小控制 (替换了原靶侧间距控制) -->
         <div class="slider-container" style="border-left: 1px solid #555; padding-left: 15px;">
-            <label for="spacingSlider">靶侧间距 (倍数 λ):</label>
-            <input type="range" id="spacingSlider" min="2.0" max="4.0" step="0.2" value="3.0" oninput="updateSpacing(this.value)">
-            <span id="spacingValText">3.0λ</span>
+            <label for="fontSizeSlider">网页字体大小:</label>
+            <input type="range" id="fontSizeSlider" min="14" max="28" value="16" oninput="updateFontSize(this.value)">
+            <span id="fontSizeValText">16px</span>
         </div>
     </div>
 
@@ -269,7 +271,7 @@ Gabor training system by Dr.zhou
         <canvas id="gaborCanvas" width="600" height="400"></canvas>
 
         <div class="hud-panel hud-bottom">
-            <span id="feedbackLabel" style="font-size:22px; min-height: 24px;"></span>
+            <span id="feedbackLabel" style="font-size:1.4em; min-height: 24px;"></span>
             <span class="contrast-display" id="contrastLabel">目标对比度: 40%</span>
             <span id="input-tip">时段1(按1)  |  时段2(按2)</span>
         </div>
@@ -312,7 +314,7 @@ Gabor training system by Dr.zhou
         const summaryModal = document.getElementById('summary-modal');
         
         const lambdaValText = document.getElementById('lambdaValText');
-        const spacingValText = document.getElementById('spacingValText');
+        const fontSizeValText = document.getElementById('fontSizeValText');
 
         let audioCtx = null;
 
@@ -330,7 +332,7 @@ Gabor training system by Dr.zhou
         // 核心尺寸参数
         let gpPeriod = 22;             
         let gpRad = gpPeriod * 2;      
-        let spacingFactor = 3.0;       
+        const spacingFactor = 4.0;     // 靶侧间距固为 4
         let flankerDist = gpPeriod * spacingFactor; 
 
         // 物理呈现参数
@@ -357,18 +359,30 @@ Gabor training system by Dr.zhou
         setCanvasColor("#7F7F7F");
         taskGuideBox.innerHTML = TASK_GUIDES['T'];
 
+        function initAudio() {
+            try {
+                if (!audioCtx) {
+                    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                }
+                if (audioCtx.state === 'suspended') {
+                    audioCtx.resume();
+                }
+            } catch (e) {
+                console.warn("无法初始化音频上下文: ", e);
+            }
+        }
+
+        // 调节字体大小函数
+        function updateFontSize(val) {
+            document.body.style.fontSize = val + "px";
+            fontSizeValText.innerText = val + "px";
+        }
+
         function updateLambda(val) {
             gpPeriod = parseInt(val);
             gpRad = gpPeriod * 2.0;    
-            flankerDist = gpPeriod * spacingFactor; 
+            flankerDist = gpPeriod * spacingFactor; // 间距自动随波长同比例变化（保持4倍关系）
             lambdaValText.innerText = val + "px";
-            refreshStaticPreview();
-        }
-
-        function updateSpacing(val) {
-            spacingFactor = parseFloat(val);
-            flankerDist = gpPeriod * spacingFactor;
-            spacingValText.innerText = val + "λ";
             refreshStaticPreview();
         }
 
@@ -388,10 +402,11 @@ Gabor training system by Dr.zhou
             }
         }
 
+        // 升级版声音反馈系统
         function playSound(type) {
             try {
-                if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-                if (audioCtx.state === 'suspended') audioCtx.resume();
+                initAudio();
+                if (!audioCtx) return;
                 
                 const osc = audioCtx.createOscillator();
                 const gain = audioCtx.createGain();
@@ -399,18 +414,28 @@ Gabor training system by Dr.zhou
                 gain.connect(audioCtx.destination);
                 
                 if (type === 'correct') {
-                    osc.frequency.setValueAtTime(880, audioCtx.currentTime); 
+                    // 正确声音：轻快且清脆的鸟鸣效果（双音调快速爬升）
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(800, audioCtx.currentTime);
+                    osc.frequency.setValueAtTime(1050, audioCtx.currentTime + 0.08);
+                    
                     gain.gain.setValueAtTime(0.08, audioCtx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.22);
                     osc.start();
-                    osc.stop(audioCtx.currentTime + 0.1);
+                    osc.stop(audioCtx.currentTime + 0.22);
                 } else if (type === 'wrong') {
-                    osc.frequency.setValueAtTime(220, audioCtx.currentTime); 
-                    gain.gain.setValueAtTime(0.12, audioCtx.currentTime);
+                    // 错误声音：低沉且带粗糙感的强警报声（锯齿波快速下降）
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(160, audioCtx.currentTime);
+                    osc.frequency.linearRampToValueAtTime(110, audioCtx.currentTime + 0.28);
+                    
+                    gain.gain.setValueAtTime(0.15, audioCtx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.28);
                     osc.start();
-                    osc.stop(audioCtx.currentTime + 0.25);
+                    osc.stop(audioCtx.currentTime + 0.28);
                 }
             } catch (e) {
-                console.warn(e);
+                console.warn("播放声音时发生错误: ", e);
             }
         }
 
@@ -421,6 +446,7 @@ Gabor training system by Dr.zhou
         }
 
         function setMode(mode) {
+            initAudio();
             if (isTrainingActive || isDemoMode) return;
             currentMode = mode;
             document.querySelectorAll('.settings-bar button').forEach(b => {
@@ -506,8 +532,6 @@ Gabor training system by Dr.zhou
             }
         }
 
-        // =================🎬 慢动作指导视频(带暂停控制与自定义字符版) 🎬=================
-        
         function toggleDemoPause() {
             if (!isDemoMode) return;
             isDemoPaused = !isDemoPaused;
@@ -546,6 +570,7 @@ Gabor training system by Dr.zhou
         async function runSlowMotionDemo() {
             if (isTrainingActive || isDemoMode) return;
             
+            initAudio();
             isDemoMode = true;
             isDemoPaused = false;
             
@@ -583,7 +608,7 @@ Gabor training system by Dr.zhou
                 await demoSleep(1000);
                 if (!isDemoMode) return;
                 
-                subtitleBox.innerHTML = `<strong>🎬 慢动作教学【后向遮蔽】：时段 1干扰 </strong><br>两侧出现高对比度的<b>左右两个Gabor</b> 瞬间遮掩可能留下的视觉残像。`;
+                subtitleBox.innerHTML = `<strong>🎬 慢动作教学【后向遮蔽】：时段 1干扰</strong><br>两侧出现高对比度的<b>左右两个Gabor</b> 瞬间遮掩可能留下的视觉残像。`;
                 renderMask(true);
                 await demoSleep(1500);
                 if (!isDemoMode) return;
@@ -634,7 +659,6 @@ Gabor training system by Dr.zhou
             isDemoPaused = false;
             refreshStaticPreview();
         }
-        // ===================================================================
 
         document.addEventListener('fullscreenchange', () => {
             if (document.fullscreenElement) {
@@ -652,6 +676,7 @@ Gabor training system by Dr.zhou
         });
 
         function startTrainingSession() {
+            initAudio();
             if (isDemoMode) {
                 isDemoMode = false;
                 resetDemoUI();
@@ -816,8 +841,9 @@ Gabor training system by Dr.zhou
             }
         });
 
+        // 默认应用 16px 网页字体大小
+        updateFontSize(16);
         refreshStaticPreview();
     </script>
 </body>
 </html>
-```
