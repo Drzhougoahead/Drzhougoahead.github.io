@@ -1,4 +1,4 @@
-Gabor training system by Drzhou
+Drzhou
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
@@ -546,22 +546,26 @@ Gabor training system by Drzhou
             }
         }
 
+        // 核心修复：支持在非演示模式下的毫秒等待，确保时间同步运行
         function demoSleep(ms) {
             return new Promise((resolve) => {
                 let elapsed = 0;
-                const checkInterval = 50; 
+                const checkInterval = 20; // 降低轮询时间以提升定时精度
                 const timerId = setInterval(() => {
-                    if (!isDemoMode) {
+                    // 如果演示模式和训练模式都没开启（被中途终止），立即退出
+                    if (!isDemoMode && !isTrainingActive) {
                         clearInterval(timerId);
                         resolve();
                         return;
                     }
-                    if (!isDemoPaused) {
-                        elapsed += checkInterval;
-                        if (elapsed >= ms) {
-                            clearInterval(timerId);
-                            resolve();
-                        }
+                    // 仅在演示模式下处于暂停状态时挂起
+                    if (isDemoMode && isDemoPaused) {
+                        return;
+                    }
+                    elapsed += checkInterval;
+                    if (elapsed >= ms) {
+                        clearInterval(timerId);
+                        resolve();
                     }
                 }, checkInterval);
             });
@@ -595,7 +599,7 @@ Gabor training system by Drzhou
             centralCue.style.display = "none";
 
             // -- 步骤 2：间隔 1 运行 --
-            subtitleBox.innerHTML = `<strong>🎬 慢动作教学【步骤 2】：间隔 1 运行</strong><br>对角亮起<b>白色加号 [+]</b> 表明正进入时段 1。请看清此时中央是否有 Gabor 视标。`;
+            subtitleBox.innerHTML = `<strong>🎬 慢动作教学【步骤 2】：时段 1 运行</strong><br>对角亮起<b>白色加号 [+]</b> 表明正进入时段 1。请看清此时中央是否有 Gabor 视标。`;
             setCornerIndicators(true);
             renderScene(demoTargetInterval === 1, true); 
             await demoSleep(2000);
@@ -622,7 +626,7 @@ Gabor training system by Drzhou
             if (!isDemoMode) return;
 
             // -- 步骤 4：间隔 2 运行 --
-            subtitleBox.innerHTML = `<strong>🎬 慢动作教学【步骤 4】：间隔 2 运行</strong><br>看到对角<b>白色加号 [+]</b> 再次亮起。注意看！此时中央【出现了】清晰显现的 Gabor 靶标信号 (当前已高亮)。`;
+            subtitleBox.innerHTML = `<strong>🎬 慢动作教学【步骤 4】：时段 2 运行</strong><br>看到对角<b>白色加号 [+]</b> 再次亮起。注意看！此时中央【出现了】清晰显现的 Gabor 靶标信号 (当前已高亮)。`;
             setCornerIndicators(true);
             renderScene(demoTargetInterval === 2, true); 
             await demoSleep(2000);
@@ -759,7 +763,7 @@ Gabor training system by Drzhou
 
             setCanvasColor("#7F7F7F"); 
             await demoSleep(300);
-            await demoSleep(200); 
+            await demoSleep(200); // 300 + 200 = 500ms 间隔
 
             setCornerIndicators(true);
             await runEpochTiming(2);
