@@ -1,0 +1,823 @@
+Gabor training system by Dr.zhou
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gabor 视觉训练 (带指导视频版)</title>
+    <style>
+        body {
+            font-family: 'Helvetica Neue', Arial, sans-serif;
+            background-color: #7F7F7F; /* 标准中性灰背景 40 cd/m2 */
+            color: #ffffff;
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            user-select: none;
+            overflow-y: auto;
+        }
+        h1 {
+            color: #fff;
+            margin-bottom: 5px;
+            text-shadow: 1px 1px 2px #333;
+        }
+        .intro {
+            font-size: 13px;
+            color: #eee;
+            margin-bottom: 10px;
+            text-align: center;
+            max-width: 700px;
+            line-height: 1.4;
+        }
+        /* 控制面板 */
+        .settings-bar {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 10px;
+            align-items: center;
+            background: rgba(0,0,0,0.25);
+            padding: 12px 20px;
+            border-radius: 8px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+        .btn {
+            background-color: #444;
+            color: white;
+            border: 1px solid #555;
+            padding: 8px 16px;
+            cursor: pointer;
+            border-radius: 4px;
+            font-weight: bold;
+            transition: 0.2s;
+        }
+        .btn.active, .btn:hover {
+            background-color: #007bff;
+            border-color: #0056b3;
+        }
+        .slider-container {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 13px;
+        }
+        
+        /* 动态任务指引栏 */
+        #task-guide-box {
+            background: rgba(0, 0, 0, 0.4);
+            border-left: 4px solid #ffc107;
+            padding: 10px 20px;
+            border-radius: 4px;
+            max-width: 700px;
+            min-height: 48px;
+            margin-bottom: 15px;
+            font-size: 13.5px;
+            line-height: 1.5;
+            color: #f8f9fa;
+            box-sizing: border-box;
+        }
+
+        /* 训练主窗口 */
+        #training-container {
+            position: relative;
+            width: 700px;
+            height: 500px;
+            background-color: #7F7F7F;
+            border: 4px solid #333;
+            border-radius: 8px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.4);
+        }
+        #training-container:fullscreen {
+            width: 100vw;
+            height: 100vh;
+            border: none;
+            border-radius: 0;
+        }
+        canvas {
+            display: block;
+        }
+        /* '+' 字注视点（中心） */
+        #central-cue {
+            position: absolute;
+            font-size: 45px;
+            color: #000000;
+            font-weight: bold;
+            display: none;
+            pointer-events: none;
+            text-shadow: 0 0 5px rgba(255,255,255,0.6);
+        }
+        /* 对角线时段提示加号 */
+        .corner-indicator {
+            position: absolute;
+            font-size: 48px;
+            color: #FFFFFF;
+            font-weight: bold;
+            display: none;
+            pointer-events: none;
+            text-shadow: 0 0 4px rgba(0,0,0,0.8);
+        }
+        #indicator-top-left {
+            top: 120px;
+            left: 120px;
+        }
+        #indicator-bottom-right {
+            bottom: 120px;
+            right: 120px;
+        }
+        /* HUD 悬浮层 */
+        .hud-panel {
+            position: absolute;
+            width: 90%;
+            display: flex;
+            justify-content: space-between;
+            pointer-events: none;
+            font-weight: bold;
+            font-size: 16px;
+            text-shadow: 1px 1px 2px #000;
+            z-index: 10;
+        }
+        .hud-top { top: 20px; }
+        .hud-bottom { bottom: 30px; display: flex; justify-content: center; gap: 40px; }
+        
+        .timer-display { color: #ffc107; }
+        .score-display { color: #00ffcc; }
+        .contrast-display { color: #e2e2e2; }
+        
+        #input-tip {
+            display: none;
+            font-size: 14px;
+            background: rgba(0,0,0,0.6);
+            padding: 5px 15px;
+            border-radius: 10px;
+        }
+
+        /* 教学慢动作字幕条 */
+        #demo-subtitle {
+            position: absolute;
+            bottom: 80px;
+            left: 5%;
+            width: 90%;
+            background: rgba(0,0,0,0.9);
+            border: 2px solid #ffc107;
+            color: #fff;
+            padding: 12px 18px;
+            border-radius: 8px;
+            font-size: 15px;
+            display: none;
+            text-align: center;
+            line-height: 1.5;
+            z-index: 100;
+            pointer-events: none;
+            box-sizing: border-box;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+        }
+
+        .action-area {
+            display: flex;
+            gap: 20px;
+            margin-top: 15px;
+        }
+
+        .start-btn {
+            background-color: #28a745;
+            padding: 12px 30px;
+            font-size: 18px;
+            border: none;
+        }
+        .start-btn:hover { background-color: #218838; }
+
+        .demo-btn {
+            background-color: #17a2b8;
+            padding: 12px 20px;
+            font-size: 16px;
+            border: none;
+        }
+        .demo-btn:hover { background-color: #138496; }
+        
+        /* 结算窗口 */
+        #summary-modal {
+            display: none;
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background-color: rgba(0,0,0,0.95);
+            border: 2px solid #ffc107;
+            padding: 30px;
+            border-radius: 10px;
+            z-index: 10000;
+            text-align: center;
+            max-width: 400px;
+        }
+        #summary-modal h2 { color: #ffc107; margin-top: 0; }
+        #summary-modal p { font-size: 16px; margin: 10px 0; color: #fff; }
+    </style>
+</head>
+<body>
+
+    <h1>Gabor 视觉老视训练系统</h1>
+    <div class="intro">
+        双时段迫选（2AFC）任务：测试包含两个时段。当屏幕对角线（左上、右下）亮起白色加号 ＋ 时，代表当前时段正在运行。
+    </div>
+
+    <!-- 参数调节 -->
+    <div class="settings-bar">
+        <button class="btn active" id="btn-T" onclick="setMode('T')">T 单目标</button>
+        <button class="btn" id="btn-LM" onclick="setMode('LM')">LM 侧向易化</button>
+        <button class="btn" id="btn-BM-T" onclick="setMode('BM-T')">BM-T 目标后遮蔽</button>
+        <button class="btn" id="btn-BM-LM" onclick="setMode('BM-LM')">BM-LM 侧后遮蔽</button>
+        
+        <!-- 波长控制 -->
+        <div class="slider-container">
+            <label for="lambdaSlider">光栅波长 (λ):</label>
+            <input type="range" id="lambdaSlider" min="15" max="45" value="22" oninput="updateLambda(this.value)">
+            <span id="lambdaValText">22px</span>
+        </div>
+
+        <!-- 间距比例控制 -->
+        <div class="slider-container" style="border-left: 1px solid #555; padding-left: 15px;">
+            <label for="spacingSlider">靶侧间距 (倍数 λ):</label>
+            <input type="range" id="spacingSlider" min="2.0" max="4.0" step="0.2" value="3.0" oninput="updateSpacing(this.value)">
+            <span id="spacingValText">3.0λ</span>
+        </div>
+    </div>
+
+    <!-- 动态任务描述指引栏 -->
+    <div id="task-guide-box">加载中...</div>
+
+    <!-- 实验窗口 -->
+    <div id="training-container">
+        <div class="hud-panel hud-top">
+            <span class="timer-display" id="timeLabel">剩余时间: 02:30</span>
+            <span class="score-display" id="scoreLabel">得分: 0 / 0</span>
+        </div>
+
+        <!-- 教学慢动作字幕框 -->
+        <div id="demo-subtitle"></div>
+
+        <!-- 视觉提示器 -->
+        <div id="central-cue">+</div>
+        <div class="corner-indicator" id="indicator-top-left">+</div>
+        <div class="corner-indicator" id="indicator-bottom-right">+</div>
+
+        <canvas id="gaborCanvas" width="600" height="400"></canvas>
+
+        <div class="hud-panel hud-bottom">
+            <span id="feedbackLabel" style="font-size:22px; min-height: 24px;"></span>
+            <span class="contrast-display" id="contrastLabel">目标对比度: 40%</span>
+            <span id="input-tip">时段1(按1)  |  时段2(按2)</span>
+        </div>
+    </div>
+
+    <div class="action-area">
+        <button class="btn start-btn" onclick="startTrainingSession()">进入全屏训练 (2.5分钟)</button>
+        <button class="btn demo-btn" id="demoPlayBtn" onclick="runSlowMotionDemo()">🎬 播放当前任务慢动作演示</button>
+        <!-- 暂停与继续按键 -->
+        <button class="btn demo-btn" id="demoPauseBtn" onclick="toggleDemoPause()" style="display: none; background-color: #ffc107; color: #000; min-width: 80px;">⏸ 暂停</button>
+    </div>
+
+    <!-- 结算窗口 -->
+    <div id="summary-modal">
+        <h2>此轮训练完成！</h2>
+        <p id="totalTrialsText">总共测试：- 次</p>
+        <p id="correctRateText">正确率：- %</p>
+        <p id="finalContrastText">最终对比限制：- %</p>
+        <button class="btn" onclick="closeSummary()">确认</button>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gaborCanvas');
+        const ctx = canvas.getContext('2d');
+        const container = document.getElementById('training-container');
+        const centralCue = document.getElementById('central-cue');
+        const taskGuideBox = document.getElementById('task-guide-box');
+        const subtitleBox = document.getElementById('demo-subtitle');
+        const demoPlayBtn = document.getElementById('demoPlayBtn');
+        const demoPauseBtn = document.getElementById('demoPauseBtn');
+        
+        const indTopLeft = document.getElementById('indicator-top-left');
+        const indBottomRight = document.getElementById('indicator-bottom-right');
+        
+        const timeLabel = document.getElementById('timeLabel');
+        const scoreLabel = document.getElementById('scoreLabel');
+        const contrastLabel = document.getElementById('contrastLabel');
+        const feedbackLabel = document.getElementById('feedbackLabel');
+        const inputTip = document.getElementById('input-tip');
+        const summaryModal = document.getElementById('summary-modal');
+        
+        const lambdaValText = document.getElementById('lambdaValText');
+        const spacingValText = document.getElementById('spacingValText');
+
+        let audioCtx = null;
+
+        // 已根据您的要求修改的 4 个任务的引导文字描述
+        const TASK_GUIDES = {
+            'T': '<strong>👉 任务1 - T (单目标检测) 指引：</strong><br>在此模式下，系统会在两时段中随机选择一个时段，在屏幕正中心呈现一个<strong>Gabor 视标</strong>。请判定目标视标出现在第一个时段还是第二个时段，并用键盘数字键对应作答。',
+            
+            'LM': '<strong>👉 任务2 - LM (侧向易化) 指引：</strong><br>在此模式下，目标段会出现<strong>一个由“Gabor 视标”与“两侧Gabor 视标”组成的整体三视标结构</strong>。非目标段呈纯灰。判定该三视标整体出现在哪的时段。',
+            
+            'BM-T': '<strong>👉 任务3 - BM-T (目标后遮蔽) 指引：</strong><br><strong>两时段均会出现两侧Gabor 视标</strong>。您需要辨别出：在哪一个时段出现过中心Gabor 视标。',
+            
+            'BM-LM': '<strong>👉 任务4 - BM-LM (侧后遮蔽) 指引：</strong><br><strong>两时段均会出现两侧Gabor 视标</strong>。您需要辨别出：在哪一个时段出现过三视标。'
+        };
+
+        // 核心尺寸参数
+        let gpPeriod = 22;             
+        let gpRad = gpPeriod * 2;      
+        let spacingFactor = 3.0;       
+        let flankerDist = gpPeriod * spacingFactor; 
+
+        // 物理呈现参数
+        let targetContrast = 0.40;   
+        const stimDuration = 90;     
+        const isiDuration = 120;     
+
+        let totalTrials = 0;
+        let correctTrials = 0;
+        let currentTargetInterval = 1; 
+        let isEpochRunning = false;
+        let isTrainingActive = false;
+        
+        // 慢动作演练关键控制信号
+        let isDemoMode = false;        
+        let isDemoPaused = false;      
+        
+        let consecutiveCorrect = 0;   
+        let timer = null;
+        let timeLeft = 150; 
+        let currentMode = 'T';
+
+        // 初始化
+        setCanvasColor("#7F7F7F");
+        taskGuideBox.innerHTML = TASK_GUIDES['T'];
+
+        function updateLambda(val) {
+            gpPeriod = parseInt(val);
+            gpRad = gpPeriod * 2.0;    
+            flankerDist = gpPeriod * spacingFactor; 
+            lambdaValText.innerText = val + "px";
+            refreshStaticPreview();
+        }
+
+        function updateSpacing(val) {
+            spacingFactor = parseFloat(val);
+            flankerDist = gpPeriod * spacingFactor;
+            spacingValText.innerText = val + "λ";
+            refreshStaticPreview();
+        }
+
+        function refreshStaticPreview() {
+            if (!isTrainingActive && !isDemoMode) {
+                setCanvasColor("#7F7F7F");
+                const cx = canvas.width / 2;
+                const cy = canvas.height / 2;
+                
+                if (currentMode === 'T' || currentMode === 'BM-T') {
+                    drawGabor(cx, cy, gpRad, gpPeriod, 0.5);
+                } else {
+                    drawGabor(cx - flankerDist, cy, gpRad, gpPeriod, 0.6);
+                    drawGabor(cx + flankerDist, cy, gpRad, gpPeriod, 0.6);
+                    drawGabor(cx, cy, gpRad, gpPeriod, 0.4);
+                }
+            }
+        }
+
+        function playSound(type) {
+            try {
+                if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                if (audioCtx.state === 'suspended') audioCtx.resume();
+                
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                
+                if (type === 'correct') {
+                    osc.frequency.setValueAtTime(880, audioCtx.currentTime); 
+                    gain.gain.setValueAtTime(0.08, audioCtx.currentTime);
+                    osc.start();
+                    osc.stop(audioCtx.currentTime + 0.1);
+                } else if (type === 'wrong') {
+                    osc.frequency.setValueAtTime(220, audioCtx.currentTime); 
+                    gain.gain.setValueAtTime(0.12, audioCtx.currentTime);
+                    osc.start();
+                    osc.stop(audioCtx.currentTime + 0.25);
+                }
+            } catch (e) {
+                console.warn(e);
+            }
+        }
+
+        function setCornerIndicators(visible) {
+            const displayStyle = visible ? 'block' : 'none';
+            indTopLeft.style.display = displayStyle;
+            indBottomRight.style.display = displayStyle;
+        }
+
+        function setMode(mode) {
+            if (isTrainingActive || isDemoMode) return;
+            currentMode = mode;
+            document.querySelectorAll('.settings-bar button').forEach(b => {
+                b.classList.remove('active');
+            });
+            document.getElementById(`btn-${mode}`).classList.add('active');
+            
+            taskGuideBox.innerHTML = TASK_GUIDES[mode];
+            refreshStaticPreview();
+        }
+
+        function setCanvasColor(color) {
+            container.style.backgroundColor = color;
+            ctx.fillStyle = color;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+        }
+
+        function drawGabor(x, y, r, period, contrast) {
+            const tempCanvas = document.createElement('canvas');
+            tempCanvas.width = r * 2;
+            tempCanvas.height = r * 2;
+            const tempCtx = tempCanvas.getContext('2d');
+            const imgData = tempCtx.createImageData(r * 2, r * 2);
+            const data = imgData.data;
+            const sigma = r / 2.5; 
+
+            for (let cy = 0; cy < r * 2; cy++) {
+                for (let cx = 0; cx < r * 2; cx++) {
+                    const dx = cx - r;
+                    const dy = cy - r;
+                    const gaussian = Math.exp(-(dx * dx + dy * dy) / (2 * sigma * sigma));
+                    const grating = Math.cos((2 * Math.PI * dx) / period);
+                    const modulation = contrast * gaussian * grating;
+                    const idx = (cy * r * 2 + cx) * 4;
+
+                    if (modulation >= 0) {
+                        data[idx]     = 255; 
+                        data[idx + 1] = 255; 
+                        data[idx + 2] = 255; 
+                        data[idx + 3] = modulation * 255 * (127 / 128); 
+                    } else {
+                        data[idx]     = 0;   
+                        data[idx + 1] = 0;   
+                        data[idx + 2] = 0;   
+                        data[idx + 3] = -modulation * 255; 
+                    }
+                }
+            }
+            tempCtx.putImageData(imgData, 0, 0);
+            ctx.drawImage(tempCanvas, x - r, y - r);
+        }
+
+        function renderScene(showTarget, isDemoHighlight = false) {
+            setCanvasColor("#7F7F7F");
+            const cx = canvas.width / 2;
+            const cy = canvas.height / 2;
+            const currentContrast = isDemoHighlight ? 0.80 : targetContrast; 
+
+            if (currentMode === 'T' || currentMode === 'BM-T') {
+                if (showTarget) {
+                    drawGabor(cx, cy, gpRad, gpPeriod, currentContrast);
+                }
+            } 
+            else if (currentMode === 'LM' || currentMode === 'BM-LM') {
+                if (showTarget) {
+                    let customFlankerContrast = Math.min(0.95, currentContrast + 0.20);
+                    drawGabor(cx - flankerDist, cy, gpRad, gpPeriod, customFlankerContrast);
+                    drawGabor(cx + flankerDist, cy, gpRad, gpPeriod, customFlankerContrast);
+                    drawGabor(cx, cy, gpRad, gpPeriod, currentContrast);
+                }
+            }
+        }
+
+        function renderMask(isDemoHighlight = false) {
+            const cx = canvas.width / 2;
+            const cy = canvas.height / 2;
+            const currentContrast = isDemoHighlight ? 0.80 : targetContrast;
+            let maskContrast = Math.min(0.95, currentContrast + 0.20);
+            
+            if (currentMode === 'BM-T' || currentMode === 'BM-LM') {
+                drawGabor(cx - flankerDist, cy, gpRad, gpPeriod, maskContrast);
+                drawGabor(cx + flankerDist, cy, gpRad, gpPeriod, maskContrast);
+            }
+        }
+
+        // =================🎬 慢动作指导视频(带暂停控制与自定义字符版) 🎬=================
+        
+        function toggleDemoPause() {
+            if (!isDemoMode) return;
+            isDemoPaused = !isDemoPaused;
+            if (isDemoPaused) {
+                demoPauseBtn.innerText = "▶ 继续";
+                demoPauseBtn.style.backgroundColor = "#28a745";
+                demoPauseBtn.style.color = "#fff";
+            } else {
+                demoPauseBtn.innerText = "⏸ 暂停";
+                demoPauseBtn.style.backgroundColor = "#ffc107";
+                demoPauseBtn.style.color = "#000";
+            }
+        }
+
+        function demoSleep(ms) {
+            return new Promise((resolve) => {
+                let elapsed = 0;
+                const checkInterval = 50; 
+                const timerId = setInterval(() => {
+                    if (!isDemoMode) {
+                        clearInterval(timerId);
+                        resolve();
+                        return;
+                    }
+                    if (!isDemoPaused) {
+                        elapsed += checkInterval;
+                        if (elapsed >= ms) {
+                            clearInterval(timerId);
+                            resolve();
+                        }
+                    }
+                }, checkInterval);
+            });
+        }
+
+        async function runSlowMotionDemo() {
+            if (isTrainingActive || isDemoMode) return;
+            
+            isDemoMode = true;
+            isDemoPaused = false;
+            
+            demoPlayBtn.disabled = true;
+            demoPlayBtn.innerText = "🎬 视频演示播放中...";
+            demoPauseBtn.innerText = "⏸ 暂停";
+            demoPauseBtn.style.backgroundColor = "#ffc107";
+            demoPauseBtn.style.color = "#000";
+            demoPauseBtn.style.display = "inline-block";
+            
+            subtitleBox.style.display = "block";
+            setCanvasColor("#7F7F7F");
+
+            const demoTargetInterval = 2; // 教学靶均设在第二时段
+
+            // -- 步骤 1：注视预备 --
+            subtitleBox.innerHTML = `<strong>🎬 慢动作教学【步骤 1】：注视中心</strong><br>每个回合开始前，中央会出现一个<b>黑色十字 [+]</b>。请将视线集中于此。`;
+            centralCue.innerText = "+";
+            centralCue.style.display = "block";
+            await demoSleep(1500);
+            if (!isDemoMode) return; 
+            centralCue.style.display = "none";
+
+            // -- 步骤 2：间隔 1 运行 --
+            subtitleBox.innerHTML = `<strong>🎬 慢动作教学【步骤 2】：间隔 1 运行</strong><br>对角亮起<b>白色加号 [+]</b> 表明正进入时段 1。请看清此时中央是否有 Gabor 视标。`;
+            setCornerIndicators(true);
+            renderScene(demoTargetInterval === 1, true); 
+            await demoSleep(2000);
+            if (!isDemoMode) return;
+
+            // BM 任务所需的 Mask 环节展示
+            if (currentMode === 'BM-T' || currentMode === 'BM-LM') {
+                subtitleBox.innerHTML = `<strong>🎬 慢动作教学【后向遮蔽】：时段 1 灰屏缓冲</strong><br>短暂将主屏幕变回无刺激的中性灰色。`;
+                setCanvasColor("#7F7F7F");
+                await demoSleep(1000);
+                if (!isDemoMode) return;
+                
+                subtitleBox.innerHTML = `<strong>🎬 慢动作教学【后向遮蔽】：时段 1干扰 </strong><br>两侧出现高对比度的<b>左右两个Gabor</b> 瞬间遮掩可能留下的视觉残像。`;
+                renderMask(true);
+                await demoSleep(1500);
+                if (!isDemoMode) return;
+            }
+            setCornerIndicators(false);
+            setCanvasColor("#7F7F7F");
+
+            // -- 步骤 3：过渡阶段 --
+            subtitleBox.innerHTML = `<strong>🎬 慢动作教学【步骤 3】：过渡期</strong><br>屏幕全灰，起到两个间隔的非闪烁隔离作用，消除刚才的残留视象。`;
+            await demoSleep(1500);
+            if (!isDemoMode) return;
+
+            // -- 步骤 4：间隔 2 运行 --
+            subtitleBox.innerHTML = `<strong>🎬 慢动作教学【步骤 4】：间隔 2 运行</strong><br>看到对角<b>白色加号 [+]</b> 再次亮起。注意看！此时中央【出现了】清晰显现的 Gabor 靶标信号 (当前已高亮)。`;
+            setCornerIndicators(true);
+            renderScene(demoTargetInterval === 2, true); 
+            await demoSleep(2000);
+            if (!isDemoMode) return;
+
+            // Mask 干扰阶段 2
+            if (currentMode === 'BM-T' || currentMode === 'BM-LM') {
+                subtitleBox.innerHTML = `<strong>🎬 慢动作教学【后向遮蔽】：时段 2 灰屏缓冲</strong><br>刺激物消失，进入匀灰稳定状态。`;
+                setCanvasColor("#7F7F7F");
+                await demoSleep(1000);
+                if (!isDemoMode) return;
+                
+                subtitleBox.innerHTML = `<strong>🎬 慢动作教学【后向遮蔽】：时段 2 干扰</strong><br>不管该期有无核心目标，两侧都会无差别跳出<b>左右 Gabor</b> 以实现物理对称。`;
+                renderMask(true);
+                await demoSleep(1500);
+                if (!isDemoMode) return;
+            }
+            setCornerIndicators(false);
+            setCanvasColor("#7F7F7F");
+
+            // -- 步骤 5：抉择期作答 --
+            subtitleBox.innerHTML = `<strong>🎬 慢动作教学【步骤 5 - 作答指引】：</strong><br>在此轮慢动作演示中，Gabor 核心靶标只在<b>“第二时段”</b>中亮起过。因此，您只需按下键盘的 <b>【 2 】</b> 键即属于正确作答。按下面的“🎬”可重播演示。`;
+            
+            await demoSleep(4000);
+            resetDemoUI();
+        }
+
+        function resetDemoUI() {
+            subtitleBox.style.display = "none";
+            demoPauseBtn.style.display = "none"; 
+            demoPlayBtn.disabled = false;
+            demoPlayBtn.innerText = "🎬 播放当前任务慢动作演示";
+            isDemoMode = false;
+            isDemoPaused = false;
+            refreshStaticPreview();
+        }
+        // ===================================================================
+
+        document.addEventListener('fullscreenchange', () => {
+            if (document.fullscreenElement) {
+                canvas.width = window.innerWidth;
+                canvas.height = window.innerHeight;
+                inputTip.style.display = 'block';
+            } else {
+                canvas.width = 600;
+                canvas.height = 400;
+                inputTip.style.display = 'none';
+                stopTrainingSession(true);
+            }
+            setCanvasColor("#7F7F7F");
+            refreshStaticPreview();
+        });
+
+        function startTrainingSession() {
+            if (isDemoMode) {
+                isDemoMode = false;
+                resetDemoUI();
+            }
+
+            if (isTrainingActive) return;
+            
+            if (container.requestFullscreen) {
+                container.requestFullscreen();
+            } else if (container.webkitRequestFullscreen) {
+                container.webkitRequestFullscreen();
+            }
+
+            totalTrials = 0;
+            correctTrials = 0;
+            consecutiveCorrect = 0;
+            targetContrast = 0.40; 
+            timeLeft = 150;        
+            isTrainingActive = true;
+            
+            updateHUDStats();
+            
+            timer = setInterval(() => {
+                timeLeft--;
+                const min = String(Math.floor(timeLeft / 60)).padStart(2, '0');
+                const sec = String(timeLeft % 60).padStart(2, '0');
+                timeLabel.innerText = `剩余时间: ${min}:${sec}`;
+
+                if (timeLeft <= 0) {
+                    stopTrainingSession(false);
+                }
+            }, 1000);
+
+            setTimeout(nextTrial, 1000);
+        }
+
+        function stopTrainingSession(abort = false) {
+            clearInterval(timer);
+            isTrainingActive = false;
+            isEpochRunning = false;
+            timeLabel.innerText = "剩余时间: 00:00";
+            centralCue.style.display = "none";
+            setCornerIndicators(false);
+            setCanvasColor("#7F7F7F");
+            
+            if (document.fullscreenElement) {
+                document.exitFullscreen().catch(()=>{});
+            }
+
+            if (!abort) {
+                document.getElementById('totalTrialsText').innerText = `总共测试：${totalTrials} 次`;
+                const rate = totalTrials > 0 ? Math.round((correctTrials / totalTrials) * 100) : 0;
+                document.getElementById('correctRateText').innerText = `正确率：${rate} %`;
+                document.getElementById('finalContrastText').innerText = `最终对比限制：${(targetContrast * 100).toFixed(1)}%`;
+                summaryModal.style.display = "block";
+            }
+        }
+
+        function closeSummary() {
+            summaryModal.style.display = "none";
+        }
+
+        async function nextTrial() {
+            if (!isTrainingActive) return;
+            isEpochRunning = true;
+            feedbackLabel.innerText = "";
+            
+            currentTargetInterval = Math.random() > 0.5 ? 1 : 2;
+
+            setCanvasColor("#7F7F7F");
+            setCornerIndicators(false); 
+            centralCue.innerText = "+";
+            centralCue.style.display = "block";
+            await demoSleep(200);
+            centralCue.style.display = "none";
+
+            setCornerIndicators(true);
+            await runEpochTiming(1);
+            setCornerIndicators(false); 
+
+            setCanvasColor("#7F7F7F"); 
+            await demoSleep(300);
+            await demoSleep(200); 
+
+            setCornerIndicators(true);
+            await runEpochTiming(2);
+            setCornerIndicators(false); 
+
+            isEpochRunning = false;
+        }
+
+        async function runEpochTiming(epochNum) {
+            if (!isTrainingActive) return;
+
+            const jitter = Math.random() * 200; 
+            await demoSleep(jitter);
+
+            const hasTarget = (currentTargetInterval === epochNum);
+            
+            renderScene(hasTarget);
+            await demoSleep(stimDuration); 
+
+            if (currentMode === 'BM-T' || currentMode === 'BM-LM') {
+                setCanvasColor("#7F7F7F");    
+                await demoSleep(isiDuration);     
+                
+                renderMask();                 
+                await demoSleep(stimDuration);     
+            }
+
+            setCanvasColor("#7F7F7F");
+        }
+
+        function evaluateAnswer(chosen) {
+            if (!isTrainingActive || isEpochRunning || isDemoMode) return;
+            
+            isEpochRunning = true;
+            totalTrials++;
+
+            const isCorrect = (chosen === currentTargetInterval);
+
+            if (isCorrect) {
+                correctTrials++;
+                consecutiveCorrect++;
+                feedbackLabel.style.color = "#00ffcc";
+                feedbackLabel.innerText = "✓ 正答";
+                playSound('correct');
+
+                if (consecutiveCorrect === 3) {
+                    if (targetContrast > 0.015) targetContrast -= 0.015; 
+                    consecutiveCorrect = 0;
+                }
+            } else {
+                consecutiveCorrect = 0;
+                feedbackLabel.style.color = "#ff3333";
+                feedbackLabel.innerText = "✗ 错答";
+                playSound('wrong');
+                if (targetContrast < 0.95) targetContrast += 0.02;     
+            }
+
+            updateHUDStats();
+
+            setTimeout(() => {
+                if (isTrainingActive) {
+                    nextTrial();
+                }
+            }, 1200);
+        }
+
+        function updateHUDStats() {
+            scoreLabel.innerText = `得分: ${correctTrials} / ${totalTrials}`;
+            contrastLabel.innerText = `目标对比度: ${(targetContrast * 100).toFixed(0)}%`;
+        }
+
+        document.addEventListener('keydown', (e) => {
+            if (isTrainingActive && !isEpochRunning && !isDemoMode) {
+                if (e.key === '1') {
+                    evaluateAnswer(1);
+                } else if (e.key === '2') {
+                    evaluateAnswer(2);
+                }
+            }
+        });
+
+        refreshStaticPreview();
+    </script>
+</body>
+</html>
+```
